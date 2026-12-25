@@ -8,6 +8,16 @@ Control this PC's audio from an Android tablet: volumes, mutes, live meters, def
 | `android-app/` | Kotlin tablet app | Works |
 | `docs/protocol.md` | How the two talk | Version 1 |
 
+## Getting it
+
+Download both files from the [latest release](https://github.com/17MaDh/pc-audio-mixer/releases/latest):
+
+1. **PC, Windows 11:** open `pc-audio-mixer.exe`. Allow it through Windows Firewall when asked. It lives in the system tray, near the clock.
+2. **Tablet, Android 10 or later:** open `PC-Mixer.apk` and allow the installation.
+3. Click the tray icon and scan the QR code with the tablet's camera. Both must be on the same network.
+
+The PC program is not signed, so Windows SmartScreen may warn about it.
+
 ## Building and running the server
 
 From `windows-server/`:
@@ -62,3 +72,7 @@ cargo run --bin audio-cli -- spatial headphones sonic
 ```
 
 Apps and devices can be given by part of their name. `route-test` needs the app to be playing. It moves the app, checks that it moved, and puts the original route back.
+
+## Licence
+
+[MIT](LICENSE)
