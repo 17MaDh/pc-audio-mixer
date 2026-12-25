@@ -1,24 +1,86 @@
-# PC Audio Mixer
+<p align="center">
+  <img src="docs/images/banner.png" alt="PC Audio Mixer: turn your Android tablet into a hands-on mixer for your Windows PC" width="100%">
+</p>
 
-Control this PC's audio from an Android tablet: volumes, mutes, live meters, default devices, spatial sound, and which device each app plays to.
+<p align="center">
+  <a href="https://github.com/17MaDh/pc-audio-mixer/releases/latest/download/pc-audio-mixer.exe"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/17MaDh/pc-audio-mixer/releases/latest/download/PC-Mixer.apk"><b>Download for Android</b></a>
+  &nbsp;·&nbsp;
+  <a href="#get-started">Get started</a>
+  &nbsp;·&nbsp;
+  <a href="#for-developers">For developers</a>
+</p>
 
-| Folder | Contents | State |
-|---|---|---|
-| `windows-server/` | Rust tray program for Windows | Works |
-| `android-app/` | Kotlin tablet app | Works |
-| `docs/protocol.md` | How the two talk | Version 1 |
+Turn down the game without leaving it. Send music to the speakers and voice chat to your headset. PC Audio Mixer puts every sound on your Windows PC on its own fader, on a tablet next to your keyboard.
 
-## Getting it
+<p align="center">
+  <img src="docs/images/mixer.png" alt="The mixer on a tablet: a master strip, one strip per app and a microphone strip, each with a fader, a live level meter, a mute button and a device picker" width="100%">
+</p>
 
-Download both files from the [latest release](https://github.com/17MaDh/pc-audio-mixer/releases/latest):
+<p align="center"><sub>The real app, shown with demo apps and devices.</sub></p>
 
-1. **PC, Windows 11:** open `pc-audio-mixer.exe`. Allow it through Windows Firewall when asked. It lives in the system tray, near the clock.
-2. **Tablet, Android 10 or later:** open `PC-Mixer.apk` and allow the installation.
-3. Click the tray icon and scan the QR code with the tablet's camera. Both must be on the same network.
+## Features
 
-The PC program is not signed, so Windows SmartScreen may warn about it.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/faders.png" alt="Faders with live level meters for a game, music and streaming" width="100%">
+      <h3>A fader for every app</h3>
+      Volume, mute and a live level meter for each app, the whole PC and the microphone. Drag a fader, or double-tap it to type an exact value.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/routing.png" alt="A menu that sends one app to the headphones, speakers or TV" width="100%">
+      <h3>Send any app anywhere</h3>
+      Play music on the speakers, a film on the TV and everything else on your headphones. You can switch the PC's default output and microphone too.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/spatial.png" alt="A menu with Off, Windows Sonic, Dolby Atmos and DTS" width="100%">
+      <h3>Spatial sound in one tap</h3>
+      Switch between Windows Sonic, Dolby Atmos and DTS without opening Windows settings. Dolby and DTS need their own licence on the PC.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/oled.png" alt="Display settings: true black background, keep screen on, move the picture slightly, dim when not touched" width="100%">
+      <h3>Made to stay on</h3>
+      A true black theme, automatic dimming and a tiny picture shift look after OLED screens. The first touch only wakes the screen, so it never moves a fader.
+    </td>
+  </tr>
+</table>
 
-## Building and running the server
+**And also**
+
+- **Always in sync.** Change something on the PC and the tablet follows. Several tablets can be connected at once.
+- **Reconnects by itself** after sleep, a restart or lost Wi-Fi, even if the PC gets a new address.
+- **Light on the PC.** A single 4.7 MB program in the system tray, using about 3 MB of memory while idle.
+- **Private.** No account, no cloud, no ads. The tablet talks straight to your PC, and only after you pair it.
+
+## Get started
+
+You need a PC with Windows 11 and a tablet with Android 10 or later, both on the same network.
+
+1. **On the PC,** download [`pc-audio-mixer.exe`](https://github.com/17MaDh/pc-audio-mixer/releases/latest/download/pc-audio-mixer.exe) and open it. Allow it through Windows Firewall when asked. It lives in the system tray, near the clock.
+2. **On the tablet,** download [`PC-Mixer.apk`](https://github.com/17MaDh/pc-audio-mixer/releases/latest/download/PC-Mixer.apk), open it and allow the installation.
+3. **Pair them:** click the tray icon and scan the QR code with the tablet's camera, or type the 6-digit code.
+
+> [!NOTE]
+> The PC program is not code-signed, so Windows SmartScreen may warn about it.
+
+### Good to know
+
+- Some apps choose their own output device and ignore the one you pick.
+- The connection is paired but not encrypted, so use it on a network you trust.
+
+## For developers
+
+| Folder | Contents |
+|---|---|
+| [`windows-server/`](windows-server) | The Windows tray program, in Rust |
+| [`android-app/`](android-app) | The tablet app, in Kotlin with Jetpack Compose |
+| [`docs/protocol.md`](docs/protocol.md) | How the two talk: JSON over a WebSocket |
+
+### Building and running the server
 
 From `windows-server/`:
 
@@ -32,7 +94,7 @@ Then open `target\release\pc-audio-mixer.exe`. It lives in the system tray. Clic
 - Windows Firewall must allow the program on the kind of network the PC is on (private or public).
 - `--config-dir <folder>` uses other settings, for testing.
 
-## Building and installing the app
+### Building and installing the app
 
 It needs JDK 21 and the Android SDK (platform 37.1, build-tools 36.0.0). `android-app/local.properties` holds the SDK path. From `android-app/`:
 
@@ -46,7 +108,7 @@ C:\path\to\android-sdk\platform-tools\adb.exe install -r app\build\outputs\apk\r
 - The app is signed with this PC's debug key. Building it on another PC means uninstalling the old copy first.
 - It targets Android 16 (API 36). From 37 on, Android asks before an app may use the local network, so raise it together with that permission request.
 
-## Testing
+### Testing
 
 ```powershell
 cargo test
@@ -75,4 +137,4 @@ Apps and devices can be given by part of their name. `route-test` needs the app 
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The libraries inside both apps are listed in `THIRD-PARTY-NOTICES.txt` in each release.
