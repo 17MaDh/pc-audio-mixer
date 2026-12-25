@@ -24,12 +24,12 @@ Then open `target\release\pc-audio-mixer.exe`. It lives in the system tray. Clic
 
 ## Building and installing the app
 
-It needs JDK 21 and the Android SDK (platform 37.1, build-tools 36.0.0). `android-app/local.properties` holds the SDK path. On this PC both are in `C:\Users\ahmad\android-tools`. From `android-app/`:
+It needs JDK 21 and the Android SDK (platform 37.1, build-tools 36.0.0). `android-app/local.properties` holds the SDK path. From `android-app/`:
 
 ```powershell
-$env:JAVA_HOME = "C:\Users\ahmad\android-tools\jdk"
+$env:JAVA_HOME = "C:\path\to\jdk"
 .\gradlew.bat assembleRelease
-C:\Users\ahmad\android-tools\sdk\platform-tools\adb.exe install -r app\build\outputs\apk\release\app-release.apk
+C:\path\to\android-sdk\platform-tools\adb.exe install -r app\build\outputs\apk\release\app-release.apk
 ```
 
 - The tablet needs Android 10 or later, and USB debugging switched on to install this way.
