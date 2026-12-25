@@ -1,0 +1,68 @@
+[package]
+name = "pc-audio-mixer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Low-latency Windows audio mixer and per-app routing server"
+default-run = "pc-audio-mixer"
+
+[dependencies]
+windows = { version = "0.101", features = [
+  "Foundation",
+  "Media_Audio",
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Devices_Properties",
+  "Win32_Graphics_Gdi",
+  "Win32_Media",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
+  "Win32_Storage_FileSystem",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_System_WinRT",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.101"
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+mdns-sd = "0.23"
+tray-icon = "0.29"
+muda = "0.22"
+winreg = "0.56"
+qrcode = { version = "0.15", default-features = false }
+rand = "0.10"
+sha2 = "0.11"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4.6", features = ["derive"] }
+
+[dev-dependencies]
+# Only the test_tone example plays sound.
+windows = { version = "0.101", features = ["Win32_Media_Audio_XAudio2"] }
+# The version axum itself uses.
+tokio-tungstenite = "0.29"
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true

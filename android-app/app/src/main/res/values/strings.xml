@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PC Mixer</string>
+
+    <string name="master">Master</string>
+    <string name="microphone">Microphone</string>
+    <string name="volume_of">%s volume</string>
+    <string name="set_volume_of">Set volume of %s</string>
+    <string name="percent">%d%%</string>
+    <string name="mute_named">Mute %s</string>
+    <string name="follows_default">Default</string>
+    <string name="follow_default_now">Default (%s)</string>
+    <string name="not_connected">Not connected</string>
+    <string name="no_output">No output</string>
+    <string name="no_input">No input</string>
+    <string name="choose_output">Choose output for %s</string>
+    <string name="choose_default_output">Choose default output</string>
+    <string name="choose_default_input">Choose default input</string>
+    <string name="choose_spatial">Choose spatial sound</string>
+    <string name="spatial_off">Spatial sound off</string>
+    <string name="spatial_other">Other spatial sound</string>
+    <string name="off">Off</string>
+    <string name="no_apps">Nothing is playing on the PC. Apps appear here when they use audio.</string>
+    <string name="volume_field">Volume, 0 to 100</string>
+    <string name="set">Set</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="online">Connected</string>
+    <string name="reconnecting">Reconnecting…</string>
+    <string name="connecting_to">Connecting to %s…</string>
+    <string name="connecting_help">Check that the PC is on and PC Audio Mixer is running.</string>
+    <string name="incompatible">The mixer on this PC has a different version. Update the app on both.</string>
+    <string name="settings">Settings</string>
+    <string name="close">Close</string>
+
+    <string name="display">Display</string>
+    <string name="true_black">True black background</string>
+    <string name="true_black_help">Best for OLED screens</string>
+    <string name="keep_on">Keep screen on</string>
+    <string name="keep_on_help">While the mixer is open</string>
+    <string name="pixel_shift">Move the picture slightly</string>
+    <string name="pixel_shift_help">By up to 3 pixels each minute, against burn-in</string>
+    <string name="dim_after">Dim when not touched</string>
+    <string name="dim_help">The first touch only wakes the screen</string>
+    <string name="never">Never</string>
+    <string name="minutes">%d min</string>
+    <string name="pc">PC</string>
+    <string name="pair_other">Pair another PC</string>
+    <string name="forget_pc">Forget this PC</string>
+
+    <string name="pair_title">Connect to your PC</string>
+    <string name="pair_step_1">On the PC, click the PC Audio Mixer icon near the clock.</string>
+    <string name="pair_step_2">Scan the QR code with this tablet\'s camera app, or type the 6-digit code here.</string>
+    <string name="pair_again">This PC no longer recognises the tablet. Pair it again.</string>
+    <string name="found_pcs">PCs on this network</string>
+    <string name="searching">Searching…</string>
+    <string name="address">PC address</string>
+    <string name="port">Port</string>
+    <string name="code">6-digit code</string>
+    <string name="connect">Connect</string>
+    <string name="wrong_code">That code is not right.</string>
+    <string name="code_closed">That code no longer works. Open the connection window on the PC again for a new one.</string>
+    <string name="unreachable">The PC did not answer. Check the address, that both are on the same network, and that Windows Firewall allows PC Audio Mixer.</string>
+    <string name="bad_address">That address is not valid.</string>
+</resources>
