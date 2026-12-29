@@ -37,23 +37,36 @@ Turn down the game without leaving it. Send music to the speakers and voice chat
   </tr>
   <tr>
     <td width="50%" valign="top">
+      <img src="docs/images/media.png" alt="The media bar: a cover, the song title and artist, and buttons for previous, pause and next" width="100%">
+      <h3>Control the music</h3>
+      See what is playing and pause, play or skip it. If several apps are playing, pick the one to control.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/themes.png" alt="The mixer in four themes: Midnight, Sand, Mint and Neon" width="100%">
+      <h3>Twelve themes</h3>
+      From true black for OLED screens to bright and sandy ones. You can also put the device buttons above the app icons or below the faders.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
       <img src="docs/images/spatial.png" alt="A menu with Off, Windows Sonic, Dolby Atmos and DTS" width="100%">
       <h3>Spatial sound in one tap</h3>
       Switch between Windows Sonic, Dolby Atmos and DTS without opening Windows settings. Dolby and DTS need their own licence on the PC.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/oled.png" alt="Display settings: true black background, keep screen on, move the picture slightly, dim when not touched" width="100%">
+      <img src="docs/images/oled.png" alt="Settings: place of the device buttons, keep screen on, move the picture slightly, dim when not touched" width="100%">
       <h3>Made to stay on</h3>
-      A true black theme, automatic dimming and a tiny picture shift look after OLED screens. The first touch only wakes the screen, so it never moves a fader.
+      Automatic dimming and a tiny picture shift look after OLED screens. The first touch only wakes the screen, so it never moves a fader.
     </td>
   </tr>
 </table>
 
 **And also**
 
+- **Tap an app's icon** and its window comes to the front on the PC, even if it was minimized or hidden in the system tray.
 - **Always in sync.** Change something on the PC and the tablet follows. Several tablets can be connected at once.
 - **Reconnects by itself** after sleep, a restart or lost Wi-Fi, even if the PC gets a new address.
-- **Light on the PC.** A single 4.7 MB program in the system tray, using about 3 MB of memory while idle.
+- **Light on the PC.** A single 4.9 MB program in the system tray, using about 5 MB of memory while idle.
 - **Private.** No account, no cloud, no ads. The tablet talks straight to your PC, and only after you pair it.
 
 ## Get started
@@ -70,6 +83,8 @@ You need a PC with Windows 11 and a tablet with Android 10 or later, both on the
 ### Good to know
 
 - Some apps choose their own output device and ignore the one you pick.
+- The media buttons work with apps that show up in Windows' own media controls. Not all of them can skip.
+- To update from an older version, replace the PC program and install the new APK over the old one. Pairing and settings are kept.
 - The connection is paired but not encrypted, so use it on a network you trust.
 
 ## For developers
@@ -116,7 +131,7 @@ cargo test -- --include-ignored
 cargo clippy --all-targets
 ```
 
-The second command also runs tests that need two output devices. They play the bundled `test_tone` program, which is too quiet to hear, and briefly switch the spatial sound of an output that is not the default.
+The second command also runs tests that need two output devices. They play the bundled `test_tone` and `test_player` programs, which are silent or too quiet to hear, bring the player's window to the front for a moment, and briefly switch the spatial sound of an output that is not the default.
 
 From `android-app/`, with `JAVA_HOME` set as above:
 

@@ -55,6 +55,31 @@ data class App(
     val level get() = Level(volume, muted)
 }
 
+/** Something on the PC that plays music or video. */
+@Immutable
+@Serializable
+data class Player(
+    val id: String,
+    /** The program, such as "Spotify". */
+    val name: String,
+    /** Empty if the program does not say. */
+    val title: String = "",
+    val artist: String = "",
+    val playing: Boolean = false,
+    val canPlayPause: Boolean = false,
+    val canNext: Boolean = false,
+    val canPrevious: Boolean = false,
+    /** The ID of the cover picture. */
+    val art: String? = null,
+)
+
+/**
+ * The player to show: the one picked on the tablet while it exists, else one
+ * that is playing, else the one Windows would control.
+ */
+fun List<Player>.shown(picked: String?): Player? =
+    find { it.id == picked } ?: find { it.playing } ?: firstOrNull()
+
 /** Everything the mixer screen shows, apart from the meters. */
 @Immutable
 data class Mixer(
@@ -66,6 +91,8 @@ data class Mixer(
     val defaults: Defaults,
     val devices: List<Device>,
     val apps: List<App>,
+    /** False if the PC runs a version that cannot bring apps to the front. */
+    val showApps: Boolean = false,
 ) {
     val outputs get() = devices.filter { it.isOutput }
     val inputs get() = devices.filter { !it.isOutput }

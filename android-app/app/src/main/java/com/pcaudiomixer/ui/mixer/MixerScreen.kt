@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,7 +57,9 @@ fun MixerScreen(
     val mixer = model.mixer
     val online = status == Status.Online
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        TopBar(mixer?.serverName ?: pc.name, status, onSettings)
+        TopBar(mixer?.serverName ?: pc.name, status, onSettings) {
+            MediaBar(model, pc, online, dimmed, Modifier.widthIn(max = 520.dp))
+        }
         when {
             status == Status.Incompatible -> Notice(stringResource(R.string.incompatible))
             mixer == null -> Notice(stringResource(R.string.connecting_to, pc.name), stringResource(R.string.connecting_help))
@@ -85,11 +88,11 @@ fun MixerScreen(
 }
 
 @Composable
-private fun TopBar(name: String, status: Status, onSettings: () -> Unit) {
+private fun TopBar(name: String, status: Status, onSettings: () -> Unit, media: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val online = status == Status.Online
     Row(
-        Modifier.fillMaxWidth().height(48.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -102,7 +105,7 @@ private fun TopBar(name: String, status: Status, onSettings: () -> Unit) {
                 color = if (online) colors.onSurfaceVariant else colors.primary,
             )
         }
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { media() }
         IconButton(onSettings) {
             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), tint = colors.onSurfaceVariant)
         }
@@ -190,6 +193,8 @@ private fun AppStrip(
         dimmed = dimmed,
         actions = model.actions(target),
         picture = { AppIcon(app, pc) },
+        // System sounds have no window to show.
+        onOpen = { model.showOnPc(app) }.takeIf { mixer.showApps && app.id != SYSTEM_SOUNDS_ID },
         device = {
             if (app.id == SYSTEM_SOUNDS_ID) Spacer(Modifier.height(48.dp)) else RoutePicker(model, mixer, app, online, dimmed)
         },
@@ -272,14 +277,24 @@ private fun StripIcon(icon: Int) {
 private fun AppIcon(app: App, pc: PairedPc) {
     val rev = app.iconRev
     if (rev == null) return LetterTile(app.name)
+    SubcomposeAsyncImage(
+        rememberPcImage(pc, pc.iconUrl(app.id, rev)),
+        null,
+        Modifier.size(40.dp),
+        error = { LetterTile(app.name) },
+    )
+}
+
+/** A picture that the PC gives only to paired tablets. */
+@Composable
+fun rememberPcImage(pc: PairedPc, url: String): ImageRequest {
     val context = LocalContext.current
-    val request = remember(pc, app.id, rev) {
+    return remember(pc.token, url) {
         ImageRequest.Builder(context)
-            .data(pc.iconUrl(app.id, rev))
+            .data(url)
             .httpHeaders(NetworkHeaders.Builder().set("Authorization", "Bearer ${pc.token}").build())
             .build()
     }
-    SubcomposeAsyncImage(request, null, Modifier.size(40.dp), error = { LetterTile(app.name) })
 }
 
 @Composable

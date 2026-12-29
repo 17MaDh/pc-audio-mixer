@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,9 +48,11 @@ import com.pcaudiomixer.net.PairLink
 import com.pcaudiomixer.net.PairedPc
 import com.pcaudiomixer.net.Status
 import com.pcaudiomixer.ui.connect.PairScreen
+import com.pcaudiomixer.ui.mixer.LocalDevicesOnTop
 import com.pcaudiomixer.ui.mixer.MixerScreen
 import com.pcaudiomixer.ui.settings.SettingsScreen
 import com.pcaudiomixer.ui.theme.MixerTheme
+import com.pcaudiomixer.ui.theme.look
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
@@ -66,14 +69,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is always dark, whatever the tablet is set to.
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(bars, bars)
+        enableEdgeToEdge()
         if (savedInstanceState == null) openLink(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { model.stayConnected() } }
         setContent {
             val saved by model.saved.collectAsStateWithLifecycle()
-            saved?.let { MixerTheme(it.settings.trueBlack) { Main(it.settings, it.pc) } }
+            saved?.let { MixerTheme(it.settings.theme) { Main(it.settings, it.pc) } }
         }
     }
 
@@ -99,6 +100,8 @@ class MainActivity : ComponentActivity() {
         val request = model.pairRequest
         var showSettings by rememberSaveable { mutableStateOf(false) }
         val pairing = pc == null || request != null || status == Status.Unpaired
+        // Follows the theme, whatever the tablet itself is set to.
+        LaunchedEffect(settings.theme) { setBarStyle(settings.theme.look.isLight) }
 
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (pairing) {
@@ -119,7 +122,9 @@ class MainActivity : ComponentActivity() {
                             onClose = { showSettings = false },
                         )
                     } else {
-                        MixerScreen(model, pc, status, dimmer.dimmed, onSettings = { showSettings = true })
+                        CompositionLocalProvider(LocalDevicesOnTop provides settings.devicesOnTop) {
+                            MixerScreen(model, pc, status, dimmer.dimmed, onSettings = { showSettings = true })
+                        }
                     }
                 }
             }
@@ -164,6 +169,12 @@ class MainActivity : ComponentActivity() {
             content()
             SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
         }
+    }
+
+    private fun setBarStyle(light: Boolean) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val bars = if (light) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
+        enableEdgeToEdge(bars, bars)
     }
 
     private fun setBrightness(value: Float) {

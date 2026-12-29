@@ -13,13 +13,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+/** Saved by name, so renaming one resets it for whoever uses it. */
+enum class ThemeName { TrueBlack, Dark, Midnight, Ocean, Forest, Violet, Rose, Coffee, Neon, Light, Sand, Mint }
+
 data class Settings(
-    val trueBlack: Boolean = true,
+    val theme: ThemeName = ThemeName.TrueBlack,
+    /** Puts the device pickers above the app icons instead of at the bottom. */
+    val devicesOnTop: Boolean = false,
     val keepScreenOn: Boolean = true,
     /** Zero turns dimming off. */
     val dimAfterMinutes: Int = 2,
     val pixelShift: Boolean = true,
 )
+
+/** Version 1.1 had two themes and saved only whether the black one was on. */
+internal fun theme(name: String?, trueBlack: Boolean?): ThemeName =
+    ThemeName.entries.find { it.name == name }
+        ?: if (name == null && trueBlack == false) ThemeName.Dark else ThemeName.TrueBlack
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore("mixer")
 
@@ -27,7 +37,8 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<Settings> = context.store.data.map { saved ->
         val defaults = Settings()
         Settings(
-            trueBlack = saved[TRUE_BLACK] ?: defaults.trueBlack,
+            theme = theme(saved[THEME], saved[TRUE_BLACK]),
+            devicesOnTop = saved[DEVICES_ON_TOP] ?: defaults.devicesOnTop,
             keepScreenOn = saved[KEEP_ON] ?: defaults.keepScreenOn,
             dimAfterMinutes = saved[DIM_AFTER] ?: defaults.dimAfterMinutes,
             pixelShift = saved[PIXEL_SHIFT] ?: defaults.pixelShift,
@@ -47,7 +58,8 @@ class SettingsStore(private val context: Context) {
 
     suspend fun save(settings: Settings) {
         context.store.edit {
-            it[TRUE_BLACK] = settings.trueBlack
+            it[THEME] = settings.theme.name
+            it[DEVICES_ON_TOP] = settings.devicesOnTop
             it[KEEP_ON] = settings.keepScreenOn
             it[DIM_AFTER] = settings.dimAfterMinutes
             it[PIXEL_SHIFT] = settings.pixelShift
@@ -69,6 +81,10 @@ class SettingsStore(private val context: Context) {
     }
 
     private companion object {
+        val THEME = stringPreferencesKey("theme")
+        val DEVICES_ON_TOP = booleanPreferencesKey("devices_on_top")
+
+        /** What version 1.1 saved instead of a theme. */
         val TRUE_BLACK = booleanPreferencesKey("true_black")
         val KEEP_ON = booleanPreferencesKey("keep_screen_on")
         val DIM_AFTER = intPreferencesKey("dim_after_minutes")

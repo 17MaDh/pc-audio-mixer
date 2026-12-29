@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{DefaultBodyLimit, Path, Request, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -21,9 +21,12 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::net::TcpListener;
 
-use crate::audio::AudioHandle;
+use crate::audio::{AudioError, AudioHandle};
 use crate::config::{ConfigStore, token_hash};
 use crate::icons::IconStore;
+use crate::media::MediaHandle;
+use crate::model::Failure;
+use crate::show;
 use pairing::{Pairing, Refusal};
 
 /// No message a client sends comes near this.
@@ -32,6 +35,7 @@ const MAX_NAME_CHARS: usize = 40;
 
 pub struct Server {
     pub audio: AudioHandle,
+    pub media: MediaHandle,
     pub config: ConfigStore,
     pub pairing: Pairing,
     /// The PC's name, shown on the tablet.
@@ -41,9 +45,10 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(audio: AudioHandle, config: ConfigStore, name: String) -> Arc<Self> {
+    pub fn new(audio: AudioHandle, media: MediaHandle, config: ConfigStore, name: String) -> Arc<Self> {
         Arc::new(Self {
             audio,
+            media,
             config,
             pairing: Pairing::default(),
             name,
@@ -58,6 +63,7 @@ impl Server {
             .route("/pair", post(pair))
             .route("/ws", get(connect))
             .route("/icons/{file}", get(icon))
+            .route("/art/{id}", get(art))
             .layer(DefaultBodyLimit::max(MAX_REQUEST))
             .layer(middleware::from_fn(refuse_browsers))
             .with_state(self);
@@ -66,6 +72,17 @@ impl Server {
             let _ = stream.set_nodelay(true);
         });
         axum::serve(listener, router).await
+    }
+
+    /// Puts an app's window in front on the PC.
+    async fn show_app(&self, id: &str) -> Result<(), Failure> {
+        let apps = self.audio.snapshot().await?.state.apps;
+        let app = apps.into_iter().find(|app| app.id == id).ok_or(AudioError::AppNotFound)?;
+        let program = app.program.ok_or_else(|| Failure::new("SHOW_FAILED", "This app has no window to show."))?;
+        // Windows can take a while to answer.
+        tokio::task::spawn_blocking(move || show::show(&program))
+            .await
+            .unwrap_or_else(|error| Err(Failure::new("INTERNAL", error.to_string())))
     }
 
     /// The hash of the caller's token, if it belongs to a paired device.
@@ -171,6 +188,21 @@ async fn icon(State(server): State<Arc<Server>>, Path(file): Path<String>, heade
         Some(png) => (caching, [(header::CONTENT_TYPE, "image/png")], png.to_vec()).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// A cover picture. Its ID comes from its contents, so it never changes.
+async fn art(State(server): State<Arc<Server>>, Path(id): Path<String>, headers: HeaderMap) -> Response {
+    if let Err(status) = server.authorize(&headers) {
+        return status.into_response();
+    }
+    let art = server.media.watch().borrow().art(&id);
+    let Some(art) = art else { return StatusCode::NOT_FOUND.into_response() };
+    let kind = HeaderValue::from_str(&art.kind)
+        .ok()
+        .filter(|_| art.kind.starts_with("image/"))
+        .unwrap_or(HeaderValue::from_static("application/octet-stream"));
+    let caching = (header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400, immutable"));
+    ([(header::CONTENT_TYPE, kind), caching], art.bytes.clone()).into_response()
 }
 
 #[cfg(test)]

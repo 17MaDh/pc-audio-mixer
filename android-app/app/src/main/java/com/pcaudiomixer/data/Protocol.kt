@@ -24,6 +24,7 @@ sealed interface ServerMessage {
     data class Snapshot(val mixer: Mixer) : ServerMessage
     data class Changed(val seq: Long, val change: Change) : ServerMessage
     class PeakLevels(val peaks: Peaks) : ServerMessage
+    data class Media(val players: List<Player>) : ServerMessage
     data class Ack(val req: Long) : ServerMessage
     data class Error(val req: Long?, val code: String, val message: String) : ServerMessage
 
@@ -42,6 +43,7 @@ sealed interface ServerMessage {
                         defaults = body.decode("defaults") ?: Defaults(),
                         devices = body.decode<List<Device>>("devices").orEmpty(),
                         apps = body.decode<List<App>>("apps").orEmpty(),
+                        showApps = body.boolean("showApps") ?: false,
                     ),
                 )
                 "peaks" -> PeakLevels(
@@ -51,6 +53,7 @@ sealed interface ServerMessage {
                         apps = body["apps"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.floatOrNull ?: 0f },
                     ),
                 )
+                "media" -> Media(body.decode<List<Player>>("players").orEmpty())
                 "ack" -> Ack(requireNotNull(body.long("req")) { "ack without req" })
                 "error" -> Error(body.long("req"), body.string("code").orEmpty(), body.string("message").orEmpty())
                 else -> Changed(requireNotNull(body.long("seq")) { "unknown message $type" }, change(type, body))
@@ -88,11 +91,15 @@ sealed interface Target {
     data class AppStrip(val id: String) : Target
 }
 
+enum class MediaAction { Play, Pause, Next, Previous }
+
 sealed interface Command {
     data class SetLevel(val target: Target, val volume: Float? = null, val muted: Boolean? = null) : Command
     data class RouteApp(val id: String, val deviceId: String?) : Command
     data class SetDefaultDevice(val device: Device) : Command
     data class SetSpatialSound(val deviceId: String, val format: String?) : Command
+    data class ShowApp(val id: String) : Command
+    data class Media(val player: String, val action: MediaAction) : Command
 
     fun toJson(req: Long): String = buildJsonObject {
         put("req", req)
@@ -123,6 +130,15 @@ sealed interface Command {
                 put("type", "setSpatialSound")
                 put("deviceId", deviceId)
                 put("format", format)
+            }
+            is ShowApp -> {
+                put("type", "showApp")
+                put("id", id)
+            }
+            is Media -> {
+                put("type", "media")
+                put("player", player)
+                put("action", action.name.lowercase())
             }
         }
     }.toString()

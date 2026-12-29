@@ -3,7 +3,8 @@
 //! The ignored tests need a working output device. They change the volume and
 //! route of the bundled `test_tone` program, and for a moment the spatial
 //! sound of an output that is not the default and has it off. Run them with
-//! `cargo test --test server -- --include-ignored`.
+//! `cargo test --test server -- --include-ignored`. Two of them also bring the
+//! window of the bundled `test_player` to the front for a moment.
 
 use std::path::PathBuf;
 use std::process::{Child, Command};
@@ -12,8 +13,12 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use pc_audio_mixer::audio::AudioHandle;
+use pc_audio_mixer::audio::process::Process;
 use pc_audio_mixer::config::ConfigStore;
+use pc_audio_mixer::media::MediaHandle;
+use pc_audio_mixer::model::Program;
 use pc_audio_mixer::server::Server;
+use pc_audio_mixer::show;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -21,6 +26,10 @@ use tokio::time::{Instant, sleep, timeout};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, IsIconic, SetForegroundWindow,
+};
 
 struct TestServer {
     server: Arc<Server>,
@@ -32,7 +41,7 @@ impl TestServer {
     async fn start() -> Self {
         let dir = std::env::temp_dir().join(format!("pc-audio-mixer-server-test-{:016x}", rand::random::<u64>()));
         let config = ConfigStore::load(&dir).unwrap();
-        let server = Server::new(AudioHandle::start().unwrap(), config, "TEST-PC".into());
+        let server = Server::new(AudioHandle::start().unwrap(), MediaHandle::start(), config, "TEST-PC".into());
         // Loopback only: no firewall prompt, and nobody else can connect.
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
@@ -148,6 +157,7 @@ async fn strangers_are_refused() {
     assert_eq!(test.open(&[]).await.err(), Some(401));
     assert_eq!(test.open(&[("authorization", "Bearer nope")]).await.err(), Some(401));
     assert_eq!(test.http("GET /icons/abc.png", &[], "").await.status, 401);
+    assert_eq!(test.http("GET /art/abc", &[], "").await.status, 401);
     assert_eq!(test.pair("123456").await.json()["code"], "PAIRING_CLOSED");
 }
 
@@ -198,13 +208,19 @@ async fn the_first_message_must_be_a_matching_hello() {
 #[tokio::test]
 async fn bad_requests_get_an_answer_and_keep_the_connection() {
     let test = TestServer::start().await;
-    let (mut client, _) = test.join(&test.token()).await;
+    let (mut client, snapshot) = test.join(&test.token()).await;
+    // They are listed only once Windows has played one.
+    let listed = snapshot["apps"].as_array().unwrap().iter().any(|app| app["id"] == "system-sounds");
+    let system_sounds = if listed { "SHOW_FAILED" } else { "APP_NOT_FOUND" };
     for (message, req, code) in [
         (json!({"type":"setApp","req":1,"id":"nope","volume":0.5}), json!(1), "APP_NOT_FOUND"),
         (json!({"type":"routeApp","req":2,"id":"nope","deviceId":"nope"}), json!(2), "DEVICE_NOT_FOUND"),
         (json!({"type":"setDefaultDevice","req":3,"flow":"output","deviceId":"x"}), json!(3), "DEVICE_NOT_FOUND"),
         (json!({"type":"setSpatialSound","req":5,"deviceId":"x","format":null}), json!(5), "DEVICE_NOT_FOUND"),
         (json!({"type":"dance","req":4}), json!(4), "BAD_REQUEST"),
+        (json!({"type":"showApp","req":6,"id":"nope"}), json!(6), "APP_NOT_FOUND"),
+        (json!({"type":"showApp","req":7,"id":"system-sounds"}), json!(7), system_sounds),
+        (json!({"type":"media","req":8,"player":"nope","action":"next"}), json!(8), "PLAYER_NOT_FOUND"),
         (json!({"type":"setMic","muted":true}), Value::Null, "BAD_REQUEST"),
     ] {
         client.send(message).await;
@@ -240,15 +256,23 @@ async fn a_client_that_vanishes_is_dropped() {
 /// Held by tests that use the tone player, which is one app however many run.
 static TONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// The bundled tone player, stopped when the test ends.
+fn example(program: &str) -> PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    // Cargo versions differ in how deep they put test programs.
+    let found = exe.ancestors().map(|dir| dir.join("examples").join(program)).find(|path| path.exists());
+    found.expect("run `cargo build --examples` first")
+}
+
+/// One of the bundled players, stopped when the test ends.
 struct Tone(Child);
 
 impl Tone {
     fn play() -> Self {
-        let exe = std::env::current_exe().unwrap();
-        // Cargo versions differ in how deep they put test programs.
-        let player = exe.ancestors().map(|dir| dir.join("examples/test_tone.exe")).find(|path| path.exists());
-        Self(Command::new(player.expect("run `cargo build --examples` first")).args(["0.01", "60"]).spawn().unwrap())
+        Self::run("test_tone.exe", &["0.01", "60"])
+    }
+
+    fn run(program: &str, args: &[&str]) -> Self {
+        Self(Command::new(example(program)).args(args).spawn().unwrap())
     }
 }
 
@@ -386,4 +410,98 @@ async fn two_clients_control_a_playing_app_together() {
     drop(one);
     let (_, snapshot) = test.join(&token).await;
     assert!(!snapshot["apps"].as_array().unwrap().iter().any(|a| a["id"] == id.as_str()));
+}
+
+fn front_window() -> (u32, HWND) {
+    let mut pid = 0;
+    // SAFETY: only reads.
+    unsafe {
+        let window = GetForegroundWindow();
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        (pid, window)
+    }
+}
+
+/// The player's window opens for a moment, then the one before it returns.
+#[tokio::test]
+#[ignore = "needs an output device and an unlocked screen"]
+async fn a_player_is_controlled_and_its_window_shown() {
+    let test = TestServer::start().await;
+    let token = test.token();
+    let (mut client, snapshot) = test.join(&token).await;
+    assert_eq!(snapshot["showApps"], true);
+    let player = Tone::run("test_player.exe", &["40"]);
+
+    fn ours(message: &Value) -> Option<Value> {
+        message["players"].as_array()?.iter().find(|p| p["artist"] == "Nobody").cloned()
+    }
+    let playing = |title: &'static str, playing: bool| {
+        move |m: &Value| ours(m).is_some_and(|p| p["title"] == title && p["playing"] == playing && p["art"].is_string())
+    };
+    let first = ours(&client.next_where(playing("First track", true)).await).unwrap();
+    assert_eq!((&first["canPlayPause"], &first["canNext"]), (&json!(true), &json!(true)));
+
+    let id = &first["id"];
+    for (req, action, title, state) in [
+        (1, "pause", "First track", false),
+        (2, "play", "First track", true),
+        (3, "next", "Second track", true),
+        (4, "previous", "First track", true),
+    ] {
+        client.send(json!({"type":"media","req":req,"player":id,"action":action})).await;
+        // The answer and the change come in either order.
+        let wanted = playing(title, state);
+        let (mut answered, mut changed) = (false, false);
+        while !(answered && changed) {
+            let message = client.next_where(|m| m["type"] != "peaks").await;
+            assert_ne!(message["type"], "error", "{action}: {message}");
+            answered |= message["type"] == "ack";
+            changed |= wanted(&message);
+        }
+    }
+
+    let bearer = format!("Bearer {token}");
+    let path = format!("GET /art/{}", first["art"].as_str().unwrap());
+    let art = test.http(&path, &[("Authorization", &bearer)], "").await;
+    assert_eq!(art.status, 200);
+    assert!(art.body.starts_with(b"\x89PNG"), "{}", art.head);
+
+    client.send(json!({"type":"resync"})).await;
+    let apps = client.next_of("snapshot").await["apps"].clone();
+    let app = apps.as_array().unwrap().iter().find(|a| a["name"] == "test_player").expect("not on the mixer").clone();
+    let (_, before) = front_window();
+    client.send(json!({"type":"showApp","req":9,"id":app["id"]})).await;
+    let answer = client.next_where(|m| m["req"] == 9).await;
+    sleep(Duration::from_millis(500)).await;
+    let (pid, window) = front_window();
+    // SAFETY: only reads, then gives the screen back.
+    let minimized = unsafe { IsIconic(window) }.as_bool();
+    let _ = unsafe { SetForegroundWindow(before) };
+    assert_eq!(answer["type"], "ack", "{answer}");
+    assert_eq!((pid, minimized), (player.0.id(), false));
+
+    drop(player);
+    client.next_where(|m| m["type"] == "media" && ours(m).is_none()).await;
+}
+
+/// Programs that hide in the system tray have no window until opened again.
+#[test]
+#[ignore = "needs an unlocked screen"]
+fn a_program_without_a_window_is_opened() {
+    let path = example("test_player.exe").display().to_string();
+    let (_, before) = front_window();
+    show::show(&Program { path: path.clone(), store_id: None }).unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    // Its window starts minimized, so asking again shows it.
+    show::show(&Program { path: path.clone(), store_id: None }).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let (pid, _) = front_window();
+    // SAFETY: gives the screen back.
+    let _ = unsafe { SetForegroundWindow(before) };
+    let shown = Process::open(pid).unwrap().path().unwrap();
+    // Only the player: a failed test must not close the user's own program.
+    if shown.eq_ignore_ascii_case(&path) {
+        let _ = Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]).output();
+    }
+    assert!(shown.eq_ignore_ascii_case(&path), "{shown}");
 }

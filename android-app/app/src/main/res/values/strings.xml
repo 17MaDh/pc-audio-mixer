@@ -25,6 +25,13 @@
     <string name="set">Set</string>
     <string name="cancel">Cancel</string>
 
+    <string name="show_on_pc">Show on the PC</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="choose_player">Choose player</string>
+
     <string name="online">Connected</string>
     <string name="reconnecting">Reconnecting…</string>
     <string name="connecting_to">Connecting to %s…</string>
@@ -34,8 +41,23 @@
     <string name="close">Close</string>
 
     <string name="display">Display</string>
-    <string name="true_black">True black background</string>
-    <string name="true_black_help">Best for OLED screens</string>
+    <string name="theme">Theme</string>
+    <string name="theme_true_black">True black</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_violet">Violet</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_coffee">Coffee</string>
+    <string name="theme_neon">Neon</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_sand">Sand</string>
+    <string name="theme_mint">Mint</string>
+    <string name="device_place">Speakers and devices</string>
+    <string name="device_place_help">Where the device buttons sit on each strip</string>
+    <string name="below_faders">Below the faders</string>
+    <string name="above_icons">Above the app icons</string>
     <string name="keep_on">Keep screen on</string>
     <string name="keep_on_help">While the mixer is open</string>
     <string name="pixel_shift">Move the picture slightly</string>

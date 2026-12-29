@@ -3,6 +3,7 @@ package com.pcaudiomixer.net
 import com.pcaudiomixer.data.ClientMessage
 import com.pcaudiomixer.data.Command
 import com.pcaudiomixer.data.Mixer
+import com.pcaudiomixer.data.Player
 import com.pcaudiomixer.data.ServerMessage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -68,6 +69,10 @@ class MixerClient(private val scope: CoroutineScope, http: OkHttpClient, private
     private val _mixer = MutableStateFlow<Mixer?>(null)
     val mixer: StateFlow<Mixer?> = _mixer.asStateFlow()
 
+    /** Empty if nothing plays, or the PC runs an older version. */
+    private val _players = MutableStateFlow(emptyList<Player>())
+    val players: StateFlow<List<Player>> = _players.asStateFlow()
+
     val peaks = PeakBoard()
 
     private var job: Job? = null
@@ -86,7 +91,10 @@ class MixerClient(private val scope: CoroutineScope, http: OkHttpClient, private
         if (to == target && job?.isActive == true) return retryNow()
         target = to
         replaceJob {
-            if (to.serverId != shownServer) _mixer.value = null
+            if (to.serverId != shownServer) {
+                _mixer.value = null
+                _players.value = emptyList()
+            }
             shownServer = to.serverId
             _status.value = Status.Connecting
             keepConnected(to)
@@ -231,6 +239,7 @@ class MixerClient(private val scope: CoroutineScope, http: OkHttpClient, private
                 val next = current.apply(message)
                 if (next == null) connection.send(ClientMessage.RESYNC) else _mixer.value = next
             }
+            is ServerMessage.Media -> _players.value = message.players
             is ServerMessage.PeakLevels -> if (metersEnabled) peaks.update(message.peaks)
             is ServerMessage.Ack -> waiting[message.req]?.complete(Outcome.Done)
             is ServerMessage.Error -> {

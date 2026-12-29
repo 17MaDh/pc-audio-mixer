@@ -13,8 +13,9 @@ use tokio::time::{Instant, interval, timeout};
 
 use super::Server;
 use super::messages::{BadMessage, ClientMessage, PROTOCOL, ServerMessage};
-use crate::audio::{AudioError, Meters};
-use crate::model::{Event, Origin};
+use crate::audio::Meters;
+use crate::media::Playing;
+use crate::model::{Event, Failure, Origin};
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 const PING_PERIOD: Duration = Duration::from_secs(5);
@@ -72,6 +73,8 @@ impl Session {
         // Subscribe before the snapshot, or a change could fall in between.
         let mut events = audio.events().map_err(|_| Gone)?;
         self.send_snapshot().await?;
+        let mut media = self.server.media.watch();
+        media.mark_changed();
         let mut meters = Some(audio.meters());
         let mut pings = interval(PING_PERIOD);
         let mut last_heard = Instant::now();
@@ -91,6 +94,9 @@ impl Session {
                     Err(RecvError::Closed) => return Err(Gone),
                 },
                 peaks = next_frame(&mut meters) => self.send(&ServerMessage::Peaks { peaks: &peaks? }).await?,
+                playing = next_playing(&mut media) => {
+                    self.send(&ServerMessage::Media { players: &playing.players }).await?;
+                }
                 _ = pings.tick() => {
                     if last_heard.elapsed() > SILENCE_LIMIT {
                         return Err(Gone);
@@ -118,15 +124,15 @@ impl Session {
                 let result = self.server.audio.send(command, Some(origin)).await;
                 // The client must see the change before it hears "done".
                 self.catch_up(events).await?;
-                match result {
-                    Ok(()) => self.send(&ServerMessage::Ack { req }).await,
-                    Err(error) => {
-                        if let AudioError::Internal(detail) = &error {
-                            tracing::warn!(detail, "a command failed");
-                        }
-                        self.send_error(Some(req), error.code(), &error.to_string()).await
-                    }
-                }
+                self.answer(req, result.map_err(Failure::from)).await
+            }
+            Ok(ClientMessage::ShowApp { req, id }) => {
+                let result = self.server.show_app(&id).await;
+                self.answer(req, result).await
+            }
+            Ok(ClientMessage::Media { req, player, action }) => {
+                let result = self.server.media.send(player, action).await;
+                self.answer(req, result).await
             }
             Ok(ClientMessage::SetMeters { enabled }) => {
                 if enabled != meters.is_some() {
@@ -137,6 +143,13 @@ impl Session {
             Ok(ClientMessage::Resync) => self.send_snapshot().await,
             Ok(ClientMessage::Hello { .. }) => self.send_error(None, "BAD_REQUEST", "Already connected.").await,
             Err(BadMessage { req, reason }) => self.send_error(req, "BAD_REQUEST", &reason).await,
+        }
+    }
+
+    async fn answer(&mut self, req: u64, result: Result<(), Failure>) -> Outcome {
+        match result {
+            Ok(()) => self.send(&ServerMessage::Ack { req }).await,
+            Err(failure) => self.send_error(Some(req), failure.code, &failure.message).await,
         }
     }
 
@@ -170,6 +183,7 @@ impl Session {
             server_id: &server.config.server_id(),
             server_name: &server.name,
             client_id: &client_id,
+            show_apps: true,
             snapshot: &snapshot,
         })
         .await
@@ -199,6 +213,14 @@ impl Session {
             Some(Ok(Message::Close(_)) | Err(_)) | None => Err(Gone),
             Some(Ok(_)) => Ok(None),
         }
+    }
+}
+
+/// Never finishes once media control has stopped for good.
+async fn next_playing(media: &mut watch::Receiver<Arc<Playing>>) -> Arc<Playing> {
+    match media.changed().await {
+        Ok(()) => media.borrow_and_update().clone(),
+        Err(_) => pending().await,
     }
 }
 

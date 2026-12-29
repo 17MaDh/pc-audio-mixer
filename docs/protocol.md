@@ -11,6 +11,7 @@ Implemented in `windows-server/src/model.rs` (state, changes, commands) and `win
 | `POST /pair` `{code, clientName}` → `{token, serverId, serverName}` | Swaps the 6-digit code for a long-lived token |
 | `GET /ws` | Needs `Authorization: Bearer <token>` |
 | `GET /icons/{appId}.png` | Same header. Sends an ETag |
+| `GET /art/{artId}` | Same header. A cover picture |
 
 - A code exists only while the pairing window is open. It lasts 2 minutes, works once, and is void after 5 wrong tries.
 - The QR code holds `pcmixer://pair?v=1&host=…&port=…&code=…`. It never holds the token.
@@ -26,6 +27,7 @@ Implemented in `windows-server/src/model.rs` (state, changes, commands) and `win
 // First message, and again whenever a client falls behind
 {"type":"snapshot","protocol":1,"seq":120,"serverId":"…","serverName":"DESK-PC",
  "clientId":"c7",                          // this connection, as seen in origin.client
+ "showApps":true,                          // knows showApp. Missing on older servers
  "master":{"volume":0.62,"muted":false},   // null: no output device
  "mic":{"volume":0.8,"muted":false},       // null: no input device
  "defaults":{"output":"<deviceId>","input":"<deviceId>"},   // each can be null
@@ -49,6 +51,13 @@ Implemented in `windows-server/src/model.rs` (state, changes, commands) and `win
 // Up to 30 a second. No seq, safe to drop. Sent only when a value changed.
 {"type":"peaks","master":0.41,"mic":0.02,"apps":{"a1f3…":0.33}}
 
+// What can be played or paused, right after the first snapshot and on every
+// change. No seq: the list is always whole. The one Windows itself would
+// control comes first.
+{"type":"media","players":[{"id":"9b1c…","name":"Spotify","title":"…","artist":"…",
+  "playing":true,"canPlayPause":true,"canNext":true,"canPrevious":false,
+  "art":"5d20…"}]}                         // null: no cover
+
 // The change itself always arrives before its ack. req is null in an error if
 // the server could not tell which request was at fault.
 {"type":"ack","req":42}
@@ -65,11 +74,13 @@ Implemented in `windows-server/src/model.rs` (state, changes, commands) and `win
 {"type":"routeApp","req":44,"id":"a1f3…","deviceId":"<id>"}  // null: follow the default
 {"type":"setDefaultDevice","req":45,"flow":"output","deviceId":"<id>","communications":false}
 {"type":"setSpatialSound","req":46,"deviceId":"<id>","format":"<formatId>"}   // null: off
+{"type":"showApp","req":47,"id":"a1f3…"}                     // bring its window to the front
+{"type":"media","req":48,"player":"9b1c…","action":"pause"}  // play, pause, next or previous
 {"type":"setMeters","enabled":false}                         // meters start switched on
 {"type":"resync"}
 ```
 
-Error codes: `BAD_REQUEST`, `UNSUPPORTED_PROTOCOL`, `APP_NOT_FOUND`, `DEVICE_NOT_FOUND`, `ROUTING_UNSUPPORTED`, `ROUTING_FAILED`, `SPATIAL_REFUSED`, `ACCESS_DENIED`, `INTERNAL`.
+Error codes: `BAD_REQUEST`, `UNSUPPORTED_PROTOCOL`, `APP_NOT_FOUND`, `DEVICE_NOT_FOUND`, `ROUTING_UNSUPPORTED`, `ROUTING_FAILED`, `SPATIAL_REFUSED`, `SHOW_FAILED`, `PLAYER_NOT_FOUND`, `MEDIA_REFUSED`, `ACCESS_DENIED`, `INTERNAL`.
 
 ## Rules for clients
 
@@ -98,6 +109,18 @@ Sessions are grouped by program file, so all of Chrome is one strip. `id` is a h
 - `spatial` was added after the first release. A server without it leaves the field out, which means the same as null.
 - `formats` is what the device can use, not what is paid for. Windows only tells when a format is chosen: without a licence the answer is `SPATIAL_REFUSED`, and nothing changes.
 - `format` can be an ID missing from `formats`, if Windows gains a format this server does not know.
+
+## Showing an app
+
+- The frontmost window of the program is used, restored if it was minimized. A sound from a helper program shows the window of the program that started it.
+- A program without a window, such as one hidden in the system tray, is opened again. Most answer by showing themselves.
+- System sounds cannot be shown. Windows also refuses while the PC is locked. Both are `SHOW_FAILED`.
+
+## Media
+
+- Players come from the same Windows service as the media buttons in Quick Settings. A program that does not report to it is not listed.
+- A player is not tied to an app strip: Windows names players and audio sessions differently.
+- `media`, `showApp` and `showApps` came with version 1.2. Ignore message types you do not know.
 
 ## Discovery
 

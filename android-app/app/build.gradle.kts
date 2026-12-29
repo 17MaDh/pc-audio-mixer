@@ -16,8 +16,8 @@ android {
         // From 37 on, Android asks the user before an app may use the local
         // network. Raise this together with that permission request.
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {

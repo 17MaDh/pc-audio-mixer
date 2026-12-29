@@ -77,6 +77,20 @@ pub struct App {
     pub program: Option<Program>,
 }
 
+/// Why a request was not carried out: the `code` and `message` of a protocol
+/// error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl Failure {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+}
+
 /// Where an app comes from. Stays on the PC.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {

@@ -1,6 +1,7 @@
 package com.pcaudiomixer.ui.mixer
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -65,6 +68,9 @@ class StripActions(
     val onMute: (Boolean) -> Unit,
 )
 
+/** Whether the device pickers sit above the pictures instead of at the bottom. */
+val LocalDevicesOnTop = staticCompositionLocalOf { false }
+
 data class Choice(val id: String?, val label: String)
 
 @Composable
@@ -73,6 +79,7 @@ fun hasRoomForExtras() = LocalWindowInfo.current.containerDpSize.height >= ROOM_
 /**
  * One channel: picture, name, value, fader with meter, mute and device.
  * A null [level] means there is no device to control.
+ * Tapping the picture or name runs [onOpen], if there is one.
  */
 @Composable
 fun Strip(
@@ -86,10 +93,12 @@ fun Strip(
     picture: @Composable () -> Unit,
     device: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
     width: Dp = 120.dp,
 ) {
     val usable = enabled && level != null
     val muted = level?.muted == true
+    val devicesOnTop = LocalDevicesOnTop.current
     var editing by remember { mutableStateOf(false) }
     // Dialogs sit above the dimming, so they cannot stay open under it.
     LaunchedEffect(dimmed, usable) { if (dimmed || !usable) editing = false }
@@ -105,16 +114,8 @@ fun Strip(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (hasRoomForExtras()) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { picture() }
-            }
-            Text(
-                name,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
+            if (devicesOnTop) device()
+            Header(name, picture, onOpen, enabled)
             if (level != null) VolumeText(volume, muted) else Text("–", style = MaterialTheme.typography.titleLarge)
             val meter = rememberMeter(peak)
             Fader(
@@ -129,7 +130,7 @@ fun Strip(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             MuteButton(name, muted, usable, actions.onMute)
-            device()
+            if (!devicesOnTop) device()
         }
     }
     if (editing) {
@@ -137,6 +138,29 @@ fun Strip(
             editing = false
             actions.onSet(it)
         }
+    }
+}
+
+@Composable
+private fun Header(name: String, picture: @Composable () -> Unit, onOpen: (() -> Unit)?, enabled: Boolean) {
+    val open = if (onOpen == null) Modifier else Modifier
+        .clip(ControlShape)
+        .clickable(enabled, stringResource(R.string.show_on_pc), Role.Button, onClick = onOpen)
+    Column(
+        Modifier.fillMaxWidth().then(open),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (hasRoomForExtras()) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { picture() }
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

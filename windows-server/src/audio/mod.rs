@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use crate::model::{Command, Event, Origin, Peaks, Snapshot};
+use crate::model::{Command, Event, Failure, Origin, Peaks, Snapshot};
 use engine::{Channels, Request};
 
 #[derive(Debug, thiserror::Error)]
@@ -55,6 +55,15 @@ impl AudioError {
 impl From<windows_core::Error> for AudioError {
     fn from(error: windows_core::Error) -> Self {
         Self::Internal(error.to_string())
+    }
+}
+
+impl From<AudioError> for Failure {
+    fn from(error: AudioError) -> Self {
+        if let AudioError::Internal(detail) = &error {
+            tracing::warn!(detail, "a command failed");
+        }
+        Self::new(error.code(), error.to_string())
     }
 }
 

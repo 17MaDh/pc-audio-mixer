@@ -6,11 +6,14 @@ import com.pcaudiomixer.data.Command
 import com.pcaudiomixer.data.Defaults
 import com.pcaudiomixer.data.Device
 import com.pcaudiomixer.data.Level
+import com.pcaudiomixer.data.MediaAction
 import com.pcaudiomixer.data.Mixer
+import com.pcaudiomixer.data.Player
 import com.pcaudiomixer.data.ServerMessage
 import com.pcaudiomixer.data.Spatial
 import com.pcaudiomixer.data.SpatialFormat
 import com.pcaudiomixer.data.Target
+import com.pcaudiomixer.data.shown
 import com.pcaudiomixer.net.PairLink
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -126,5 +129,41 @@ class ProtocolTest {
             good.replace("012345", "12345"), good.replace("pcmixer", "http"), good.replace("//pair", "//other"), "::",
         )
         bad.forEach { assertNull(it, PairLink.parse(it)) }
+    }
+
+    @Test
+    fun `reads players and asks them to act`() {
+        val media = ServerMessage.parse(
+            """{"type":"media","players":[{"id":"p","name":"Spotify","title":"Song","artist":"","playing":true,
+               "canPlayPause":true,"canNext":true,"canPrevious":false,"art":null,"new":1}]}""",
+        ) as ServerMessage.Media
+        val spotify = Player("p", "Spotify", "Song", playing = true, canPlayPause = true, canNext = true)
+        assertEquals(listOf(spotify), media.players)
+        assertEquals(
+            Json.parseToJsonElement("""{"req":1,"type":"media","player":"p","action":"previous"}"""),
+            Json.parseToJsonElement(Command.Media("p", MediaAction.Previous).toJson(1)),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"req":2,"type":"showApp","id":"a"}"""),
+            Json.parseToJsonElement(Command.ShowApp("a").toJson(2)),
+        )
+    }
+
+    @Test
+    fun `shows the picked player, then a playing one, then the first`() {
+        val quiet = Player("a", "A")
+        val loud = Player("b", "B", playing = true)
+        assertEquals(loud, listOf(quiet, loud).shown(null))
+        assertEquals(quiet, listOf(quiet, loud).shown("a"))
+        assertEquals(loud, listOf(quiet, loud).shown("gone"))
+        assertEquals(quiet, listOf(quiet).shown(null))
+        assertNull(emptyList<Player>().shown("a"))
+    }
+
+    @Test
+    fun `an older PC cannot bring apps to the front`() {
+        assertEquals(false, snapshot().showApps)
+        val newer = SNAPSHOT.replace("\"seq\":120", "\"seq\":120,\"showApps\":true")
+        assertEquals(true, (ServerMessage.parse(newer) as ServerMessage.Snapshot).mixer.showApps)
     }
 }

@@ -4,11 +4,11 @@ use std::ffi::c_void;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
     QueryFullProcessImageNameW, WaitForSingleObject,
 };
 use windows_core::{HSTRING, Owned, PWSTR, w};
@@ -28,6 +28,14 @@ impl Process {
     pub fn has_exited(&self) -> bool {
         // SAFETY: the handle is valid and has SYNCHRONIZE access.
         unsafe { WaitForSingleObject(*self.0, 0) == WAIT_OBJECT_0 }
+    }
+
+    /// When it started, in units that only compare with each other.
+    pub fn started(&self) -> windows_core::Result<u64> {
+        let [mut created, mut exited, mut kernel, mut user] = [FILETIME::default(); 4];
+        // SAFETY: the handle is valid and every pointer is to a live value.
+        unsafe { GetProcessTimes(*self.0, &mut created, &mut exited, &mut kernel, &mut user)? };
+        Ok(u64::from(created.dwHighDateTime) << 32 | u64::from(created.dwLowDateTime))
     }
 
     /// The ID of a Store app. `None` for ordinary programs.
@@ -59,11 +67,13 @@ pub fn icon_rev(path: &str) -> String {
 }
 
 /// A short ID that is the same every time this program runs.
-/// FNV-1a, because std's default hasher makes no promise across versions.
 pub fn app_id(path: &str) -> String {
-    let hash = path
-        .to_lowercase()
-        .bytes()
+    fingerprint(path.to_lowercase().bytes())
+}
+
+/// FNV-1a, because std's default hasher makes no promise across versions.
+pub fn fingerprint(bytes: impl Iterator<Item = u8>) -> String {
+    let hash = bytes
         .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3));
     format!("{hash:016x}")
 }

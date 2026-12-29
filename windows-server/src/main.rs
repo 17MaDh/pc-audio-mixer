@@ -13,6 +13,7 @@ use clap::Parser;
 use pc_audio_mixer::audio::AudioHandle;
 use pc_audio_mixer::config::ConfigStore;
 use pc_audio_mixer::discovery::Announcement;
+use pc_audio_mixer::media::MediaHandle;
 use pc_audio_mixer::server::Server;
 use pc_audio_mixer::tray;
 use tokio::net::TcpListener;
@@ -60,7 +61,7 @@ fn run() -> Result<()> {
         .with_context(|| format!("Port {port} is in use. Choose another in {config_path}"))?;
     let audio = AudioHandle::start().context("Cannot start audio control")?;
     let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows PC".to_owned());
-    let server = Server::new(audio, config, name);
+    let server = Server::new(audio, MediaHandle::start(), config, name);
     tracing::info!(port, "listening");
     runtime.spawn(server.clone().run(listener));
 

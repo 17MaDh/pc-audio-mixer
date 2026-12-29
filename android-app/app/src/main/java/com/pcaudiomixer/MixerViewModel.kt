@@ -12,9 +12,12 @@ import androidx.lifecycle.viewModelScope
 import com.pcaudiomixer.data.App
 import com.pcaudiomixer.data.Command
 import com.pcaudiomixer.data.Device
+import com.pcaudiomixer.data.MediaAction
 import com.pcaudiomixer.data.Mixer
+import com.pcaudiomixer.data.Player
 import com.pcaudiomixer.data.Settings
 import com.pcaudiomixer.data.Target
+import com.pcaudiomixer.data.shown
 import com.pcaudiomixer.net.FaderSender
 import com.pcaudiomixer.net.Outcome
 import com.pcaudiomixer.net.PairLink
@@ -56,6 +59,13 @@ class MixerViewModel(application: Application) : AndroidViewModel(application) {
     var mixer by mutableStateOf<Mixer?>(null)
         private set
 
+    var players by mutableStateOf(emptyList<Player>())
+        private set
+    private var pickedPlayer by mutableStateOf<String?>(null)
+
+    /** The one the media bar controls. */
+    val player: Player? get() = players.shown(pickedPlayer)
+
     /** Faders being moved, or waiting for the PC to confirm their position. */
     private val held = mutableStateMapOf<Target, Float>()
     private val moves = mutableMapOf<Target, Int>()
@@ -74,6 +84,7 @@ class MixerViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch { client.mixer.collect { mixer = it } }
+        viewModelScope.launch { client.players.collect { players = it } }
     }
 
     /** Runs while the app is on screen. */
@@ -129,6 +140,13 @@ class MixerViewModel(application: Application) : AndroidViewModel(application) {
     fun route(app: App, device: Device?) = request(Command.RouteApp(app.id, device?.id))
     fun setDefault(device: Device) = request(Command.SetDefaultDevice(device))
     fun setSpatial(device: Device, format: String?) = request(Command.SetSpatialSound(device.id, format))
+    fun showOnPc(app: App) = request(Command.ShowApp(app.id))
+    fun media(player: Player, action: MediaAction) = request(Command.Media(player.id, action))
+
+    fun choosePlayer(player: Player) {
+        pickedPlayer = player.id
+    }
+
     fun setMeters(enabled: Boolean) = client.setMeters(enabled)
 
     private fun request(command: Command) {

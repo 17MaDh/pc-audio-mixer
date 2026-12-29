@@ -1,6 +1,6 @@
 [package]
 name = "pc-audio-mixer"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.92"
@@ -11,10 +11,13 @@ default-run = "pc-audio-mixer"
 windows = { version = "0.101", features = [
   "Foundation",
   "Media_Audio",
+  "Media_Control",
+  "Storage_Streams",
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Devices_FunctionDiscovery",
   "Win32_Devices_Properties",
+  "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_Media",
   "Win32_Media_Audio",
@@ -26,6 +29,7 @@ windows = { version = "0.101", features = [
   "Win32_Storage_Packaging_Appx",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_LibraryLoader",
   "Win32_System_Threading",
   "Win32_System_Variant",
@@ -57,8 +61,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.6", features = ["derive"] }
 
 [dev-dependencies]
-# Only the test_tone example plays sound.
-windows = { version = "0.101", features = ["Win32_Media_Audio_XAudio2"] }
+# Only the examples play sound.
+windows = { version = "0.101", features = ["Media_Core", "Media_Playback", "Win32_Media_Audio_XAudio2"] }
 # The version axum itself uses.
 tokio-tungstenite = "0.29"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

@@ -52,8 +52,21 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(3f).widthIn(max = 640.dp)) {
                 SectionTitle(R.string.display)
-                Toggle(R.string.true_black, R.string.true_black_help, settings.trueBlack) {
-                    onChange(settings.copy(trueBlack = it))
+                Text(
+                    stringResource(R.string.theme),
+                    Modifier.padding(bottom = 8.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                ThemePicker(settings.theme) { onChange(settings.copy(theme = it)) }
+                Label(R.string.device_place, R.string.device_place_help, Modifier.padding(top = 16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to R.string.below_faders, true to R.string.above_icons).forEach { (onTop, label) ->
+                        FilterChip(
+                            selected = settings.devicesOnTop == onTop,
+                            onClick = { onChange(settings.copy(devicesOnTop = onTop)) },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
                 }
                 Toggle(R.string.keep_on, R.string.keep_on_help, settings.keepScreenOn) {
                     onChange(settings.copy(keepScreenOn = it))

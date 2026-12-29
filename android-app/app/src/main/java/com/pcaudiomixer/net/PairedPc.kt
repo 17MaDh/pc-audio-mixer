@@ -15,6 +15,9 @@ data class PairedPc(
     /** The address changes with the icon, so an old picture is never reused. */
     fun iconUrl(appId: String, rev: String) = "$url/icons/$appId.png?v=$rev"
 
+    /** The ID comes from the picture itself, so this never goes out of date. */
+    fun artUrl(id: String) = "$url/art/$id"
+
     // Keeps the token out of logs.
     override fun toString() = "PairedPc($name at $host:$port)"
 }
